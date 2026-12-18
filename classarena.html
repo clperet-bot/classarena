@@ -1981,9 +1981,12 @@ async function submitDuelAnswer(chosen, btn){
   duelMyAnswer = chosen;
   clearTimeout(duelRoundTimerHandle);
   document.querySelectorAll('#duelTargetsGrid .target-btn').forEach(b=>b.onclick=null);
-  const isCorrect = normalizeAnswer(chosen) === normalizeAnswer(duelRounds[duelLocalRound-1][1]);
+  const duelItem = duelRounds[duelLocalRound-1];
+  const isCorrect = normalizeAnswer(chosen) === normalizeAnswer(duelItem[1]);
   if(btn) btn.classList.add(isCorrect ? 'correct' : 'wrong');
-  document.getElementById('duelWaitingNote').style.display = 'block';
+  const waitNote = document.getElementById('duelWaitingNote');
+  waitNote.textContent = (isCorrect ? '✓ Bonne réponse' : '✗ Réponse attendue : ' + duelItem[1]) + ' — en attente de l\'autre joueur…';
+  waitNote.style.display = 'block';
   const field = duelRole === 'host' ? 'host_answer' : 'guest_answer';
   try{
     await fetch(`${SUPABASE_URL}/rest/v1/classarena_duels?code=eq.${duelRoomCode}`, {
