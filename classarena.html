@@ -1787,8 +1787,16 @@ function finishShoot(){
    DUEL — 2 joueurs en ligne (via Supabase)
    ========================================================= */
 const DUEL_ROUND_TIME = 10000, DUEL_ROUND_TIME_TYPED = 16000, DUEL_DMG = 18, DUEL_ROUNDS_COUNT = 20;
-const DUEL_HEARTBEAT_MS = 5000, DUEL_ABANDON_MS = 18000;
+const DUEL_HEARTBEAT_MS = 5000, DUEL_ABANDON_MS = 25000;
 let duelHeartbeatHandle = null;
+// Détection d'abandon sans comparer les horloges des deux appareils (elles peuvent avoir plusieurs minutes d'écart) :
+// on regarde seulement si la valeur « vu à » de l'adversaire a changé, et on mesure le délai avec NOTRE horloge.
+let duelOppSeenValue = null, duelOppSeenChangedAt = 0;
+function duelOppIsGone(row){
+  const v = duelRole === 'host' ? row.guest_seen_at : row.host_seen_at;
+  if(v !== duelOppSeenValue){ duelOppSeenValue = v; duelOppSeenChangedAt = Date.now(); return false; }
+  return (Date.now() - duelOppSeenChangedAt) > DUEL_ABANDON_MS;
+}
 function sendDuelHeartbeat(){
   if(!duelRoomCode || !duelRole) return;
   const field = duelRole === 'host' ? 'host_seen_at' : 'guest_seen_at';
@@ -1897,6 +1905,7 @@ async function joinDuelRoom(){
 }
 function startDuelLive(){
   duelLocalRound = 1; duelMyAnswer = null;
+  duelOppSeenValue = null; duelOppSeenChangedAt = Date.now();
   document.getElementById('duelPlayerLabel').textContent = currentPlayer;
   document.getElementById('duelOpponentLabel').textContent = duelOpponentName || 'Adversaire';
   document.getElementById('duelPromptText').textContent = PROMPT;
@@ -2008,11 +2017,7 @@ async function pollDuelLive(){
       applyDuelRoundResult(row);
       return;
     }
-    const oppSeenField = duelRole === 'host' ? row.guest_seen_at : row.host_seen_at;
-    if(oppSeenField){
-      const ageMs = Date.now() - new Date(oppSeenField).getTime();
-      if(ageMs > DUEL_ABANDON_MS){ handleDuelAbandon(); return; }
-    }
+    if(duelOppIsGone(row)){ handleDuelAbandon(); return; }
     if(row.host_answer != null && row.guest_answer != null){
       attemptResolveDuelRound(row);
     }
